@@ -2130,5 +2130,54 @@
     "campus": "main",
     "verified": true,
     "source": "Verified on site by the map team, 2026-11-28 (GPS ±3 m)"
+  },
+  {
+    "id": "elt",
+    "name": "ELT (Engineering Lecture Theatre)",
+    "category": "lecture",
+    "lat": 8.4828,
+    "lng": 4.6709,
+    "description": "Engineering Lecture Theatre on the main campus.",
+    "photo": "",
+    "campus": "main",
+    "verified": false,
+    "source": "Third-party map listing supplied by the project team, Nov 2026; approximate, not yet checked on the ground",
+    "aliases": [
+      "elt",
+      "engineering lecture theatre"
+    ]
+  },
+  {
+    "id": "comsit",
+    "name": "COMSIT (Computer Services and IT Directorate)",
+    "category": "admin",
+    "lat": 8.4827664,
+    "lng": 4.6760184,
+    "description": "Computer Services and Information Technology Directorate, main campus.",
+    "photo": "",
+    "campus": "main",
+    "verified": false,
+    "source": "Third-party map listing supplied by the project team, Nov 2026; approximate, not yet checked on the ground",
+    "aliases": [
+      "comsit",
+      "ict",
+      "computer services"
+    ]
+  },
+  {
+    "id": "senior-staff-quarters",
+    "name": "Unilorin Senior Staff Quarters",
+    "category": "hostel",
+    "lat": 8.4631,
+    "lng": 4.6364,
+    "description": "Senior staff residential quarters (Plus Code FJ7P+6HV). Position is approximate.",
+    "photo": "",
+    "campus": "main",
+    "verified": false,
+    "source": "Third-party map listing supplied by the project team, Nov 2026; approximate, not yet checked on the ground",
+    "aliases": [
+      "staff quarters",
+      "senior staff quarters"
+    ]
   }
 ]
