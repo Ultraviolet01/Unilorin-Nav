@@ -65,7 +65,6 @@ A campus navigation app for University of Ilorin students, installable as a phon
 | **Amazon DynamoDB** (on demand) | `PoiTable` holds the pins, `WalkTable` holds shared walks (12-month automatic expiry) | `infra/template.yaml`; loaded by `scripts/import-pois.mjs`, read by `scripts/export-walks.mjs` |
 | **AWS CloudFormation** | One stack, `unilorin-nav`, for everything except the website | `infra/template.yaml` (checked with `cfn-lint`) |
 | **AWS IAM** | Least-privilege roles: the pins function can only `Scan` its table, the walks function only write its own | `infra/template.yaml` |
-
 | **Amazon S3** | Private bucket holding place photos; the field team uploads through short-lived signed forms | `infra/template.yaml` (`PhotoBucket`, `PhotoUploadFunction`); called from `src/lib/photoupload.ts` |
 | **Amazon CloudFront** | Serves the photos fast and cached; the only way to read the bucket (origin access control); access logs to CloudWatch | `infra/template.yaml` (`PhotoDistribution`, `PhotoOAC`), `infra/cdn-logs.yaml` |
 | **Amazon EventBridge** | A new photo in S3 triggers the Lambda that attaches it to its place | `infra/template.yaml` (`PhotoSaveRule`, `PhotoSaveFunction`) |
