@@ -36,8 +36,9 @@ Then `npm run import-pois` pushes the pins to DynamoDB.
 
 ## Where the current pins come from
 
-`pois.json` has 30 pins, every one sourced from OpenStreetMap (OSM) with its OSM id and last-edit date in the `source`
-field. None is verified on the ground yet (`verified: false`). OSM only has a central cluster of the campus (mapped
+`pois.json` has 162 pins today (129 Main Campus, 19 COHS & Colleges, 14 UITH); 57 are verified on the ground
+(`verified: true`) and the rest are still to confirm. The first 30 came from OpenStreetMap (OSM), with the OSM id and
+last-edit date in the `source` field; the others came from Google Maps listings and the field team's surveys. OSM only has a central cluster of the campus (mapped
 mostly in 2022-23): Senate, library, SUB, market, clinics, lecture theatres, Arts, CIS, some Social/Management Sciences
 department blocks, three hostels, the mosque and stadium, plus the UITH site. Run `npm run pull-osm` to see what has
 been added or edited since.

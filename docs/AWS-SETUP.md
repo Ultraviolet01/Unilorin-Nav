@@ -6,7 +6,7 @@
 |---|---|---|
 | Website | AWS Amplify Hosting, connected to GitHub (`Ultraviolet01/Unilorin-Nav`, branch `main`) | **https://main.d3dk1xzoo5ual9.amplifyapp.com**, app "Unilorin Nav", id `d3dk1xzoo5ual9` |
 | Pins API | API Gateway HTTP API → Lambda → DynamoDB | `https://i9h6rn4lwh.execute-api.eu-north-1.amazonaws.com/pois` |
-| Pins database | DynamoDB (on-demand) | table from stack output `TableName` (30 pins) |
+| Pins database | DynamoDB (on-demand) | table from stack output `TableName` (162 pins) |
 | "Amazon Map" view | Amazon Location Service (HERE Explore style) + key restricted to map tiles, this map, this site | map `unilorin-nav-map`, key `unilorin-nav-web-key` |
 | Shared walks (opt-in) | API Gateway `POST /walks` and `POST /walks/forget` → Lambda → DynamoDB | table from stack output `WalkTableName`; see `docs/PRIVACY.md` |
 | Place photos | private S3 bucket → CloudFront (origin access control); team uploads via `POST /photos/upload-link` → signed S3 form; S3 → EventBridge → Lambda attaches the photo to the place | photos at **https://d2c0reqigeaay.cloudfront.net**, bucket `unilorin-nav-photobucket-umd0pg3asszb`, distribution `EF25C5FWQT8MV` |

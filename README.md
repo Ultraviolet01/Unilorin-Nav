@@ -128,7 +128,7 @@ Settings are read **at build time** (the site is a static export). On the live s
 
 ## Data
 
-See `data/README.md`. Today: **162 pins** (129 Main Campus, 19 COHS & Colleges, 14 UITH), **39 building outlines**, **54 path lines** including 3 walked on site. Pins are `verified: false` until confirmed on the ground (57 are verified so far). `data/paths-to-verify.csv` lists the paths to walk first.
+See `data/README.md`. Today: **162 pins** (129 Main Campus, 19 COHS & Colleges, 14 UITH), **39 building outlines**, **55 path lines** including 3 walked on site. Pins are `verified: false` until confirmed on the ground (57 are verified so far). `data/paths-to-verify.csv` lists the paths to walk first.
 
 Sources: pins from OpenStreetMap and Google Maps listings shared by the team; paths traced from Esri imagery plus OpenStreetMap roads; building outlines from OpenStreetMap. Directions use hand-made routes in `data/routes.json` first (none yet), then routes over the traced network, then a straight-line estimate.
 
