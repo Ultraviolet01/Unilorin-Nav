@@ -52,7 +52,7 @@ function local(dark: boolean): StyleSpecification {
 
 const sat: StyleSpecification = {
   version: 8,
-  sources: { base: { type: "raster", tileSize: 256, maxzoom: 19, attribution: "Imagery © Esri", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] } },
+  sources: { base: { type: "raster", tileSize: 256, maxzoom: 18, attribution: "Imagery © Esri", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] } },
   layers: [{ id: "base", type: "raster", source: "base" }],
 };
 
