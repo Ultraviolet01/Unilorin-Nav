@@ -69,8 +69,6 @@ https://github.com/user-attachments/assets/6bb5aa61-7994-4d43-85ea-3a69bafa3797
 | **Amazon CloudFront** | Serves the photos fast and cached; the only way to read the bucket (origin access control); access logs to CloudWatch | `infra/template.yaml` (`PhotoDistribution`, `PhotoOAC`), `infra/cdn-logs.yaml` |
 | **Amazon EventBridge** | A new photo in S3 triggers the Lambda that attaches it to its place | `infra/template.yaml` (`PhotoSaveRule`, `PhotoSaveFunction`) |
 
-Not used: Cognito (photo uploads use a shared team code) and WAF.
-
 **Tooling:** Node scripts (`scripts/*.mjs`), one Python script for the field PDFs (`scripts/make-field-pdfs.py`), `cfn-lint`, and Playwright for browser testing during development (not part of the repo).
 
 ## How the pieces fit
