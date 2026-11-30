@@ -8,7 +8,7 @@ A campus navigation app for University of Ilorin students, installable as a phon
 
 ## Demo
 
-[`docs/demo.mp4`](docs/demo.mp4) (58 s): search, directions, live navigation with a simulated walk, and arrival, recorded from the real app.
+[`docs/demo.mp4`](docs/demo.mp4) (43 s): search, directions, live navigation with a simulated walk, and arrival, recorded from the real app.
 
 ## What it does
 
