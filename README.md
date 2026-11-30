@@ -4,16 +4,21 @@ A campus navigation app for University of Ilorin students, installable as a phon
 
 **Live:** https://main.d3dk1xzoo5ual9.amplifyapp.com (auto-published from the `main` branch)
 
-> **Honest status.** The map works end to end, but the data is a first pass: the 36 pins are all `verified: false`, and the walking paths are traced from satellite images and the OpenStreetMap, not yet walked. A field trip with the built-in collector is the planned fix (see [Field work](#field-work)).
+> **Status.** The map works end to end. The first on-site survey (28 Nov 2026) verified 55 places on the Main Campus and walked three footpaths; 57 of the 162 pins are now `verified: true`. The remaining pins come from OpenStreetMap and Google Maps listings and are still to be confirmed on site (see [Field work](#field-work)).
+
+## Demo
+
+[`docs/demo.mp4`](docs/demo.mp4) (57 s): search, directions, live navigation with a simulated walk, and arrival, recorded from the real app.
 
 ## What it does
 
 - **Two campus tabs.** Search "physiology" on the Main Campus tab and the app tells you it is at the New College and switches tabs for you.
 - **Four map views** (remembered): Map (our own OpenStreetMap map), Dark, Satellite (default) and Amazon Map.
+- **Searchable sections** (chips and Browse): Lecture halls, Faculties, Departments, Hostels, Food, Kiosks & snacks, Restrooms, Banks & ATMs, Health, Administration, Market, Worship, Sports, Transport, Gates.
 - **Place cards** with the real building outline highlighted, share links (`/#p=<pin-id>`), and a "how to get to UITH and the colleges" cab and motor-park notice.
 - **Directions**: Walking or Cab, with route cards, alternative routes and a route that draws itself.
 - **Live navigation** (the **Start** button): your blue dot moves along the route, the map follows and turns with you, the line shrinks as you go, with distance, ETA, arrival, re-route when you leave the path, and Re-center.
-- **Save my walk**: records your GPS walk on the phone so real paths can replace traced ones. Sharing it with the team is built but **switched off** (see [Privacy](#privacy)).
+- **Save my walk**: records your GPS walk on the phone so real paths can replace traced ones (`WALK_TRACKING` in `src/lib/walkshare.ts`). Uploading walks to the team is built but **switched off** (see [Privacy](#privacy)).
 - **Field collector** (`/field`): works offline, captures GPS, photos and walked paths for the team.
 - **Offline**: app shell, pins, photos and the street map work without a connection.
 
@@ -26,7 +31,7 @@ A campus navigation app for University of Ilorin students, installable as a phon
 | **Next.js 15** (App Router, static export) | Builds the whole site to plain files, no server code | `next.config.mjs` (`output: "export"`), `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/field/page.tsx` |
 | **React 19 + TypeScript 5** | All UI and logic, strict types | `src/components/*`, `tsconfig.json` (`@/` means `src/`) |
 | **MapLibre GL JS 4** | The map: vector/raster styles, markers, route and building layers, camera | `src/components/Navigator.tsx` (`new maplibregl.Map`, `addOverlays`, `setRouteData`, `fit`, `moveTo`) |
-| **Plain CSS** (no UI or animation library) | Google-style interface, dark theme, motion | `src/app/globals.css`, `src/app/field.css` |
+| **Plain CSS** (no UI or animation library) | Google-style interface, dark theme, motion | `src/app/globals.css` (imports `src/app/css/*.css`), `src/app/field.css` |
 | **Material icons** (inline SVG paths, Apache-2.0) | All icons and the coloured pin set | `src/components/gm/icons.tsx` |
 | **Service worker + Web App Manifest** | Installable PWA and offline use | `public/sw.js`, `public/manifest.json`, `src/components/RegisterSW.tsx` |
 | **Browser APIs** | Geolocation (`watchPosition`), Wake Lock, Vibration, Web Share, `localStorage`, IndexedDB | `Navigator.tsx` (`toggleLocate`, `startNav`, `onNavFix`), `src/lib/fieldstore.ts` (`bestFix`, photos, tracks) |
@@ -85,8 +90,10 @@ Phone browser (PWA, installed from the site)
 ## Project layout
 
 ```
-src/app/            layout, home page (Navigator), /field page, global CSS
-src/components/     Navigator.tsx (the app), FieldCollector.tsx, RegisterSW.tsx, gm/icons.tsx
+src/app/            layout, home page (Navigator), /field page, globals.css + css/ (base, map, motion, tabs, screens, onboarding, navigation)
+src/components/     Navigator.tsx (state and wiring), Onboarding.tsx, FieldCollector.tsx, RegisterSW.tsx
+src/components/gm/  icons, PlaceDetail, WalkConsent, Drawer, BottomNav, Browse/Saved/SettingsScreen,
+                    useLiveNav.ts (GPS navigation hook), Presence, campus, haptics, motion, types
 src/lib/            pois.ts (data, search, routes), graph.ts (routing), nav.ts (live navigation),
                     mapStyle.ts (map styles), fieldstore.ts (offline storage), walkshare.ts (opt-in sharing), csv.ts
 data/               pois, paths, buildings, routes, transport, elsewhere (JSON) + field checklists (CSV)
@@ -121,7 +128,7 @@ Settings are read **at build time** (the site is a static export). On the live s
 
 ## Data
 
-See `data/README.md`. Today: **36 pins** (32 Main Campus, 4 UITH & Colleges), **39 building outlines**, **51 traced path lines** (12 road, 38 footpath, 1 covered walkway). All pins are `verified: false` until confirmed on the ground. `data/paths-to-verify.csv` lists the paths to walk first.
+See `data/README.md`. Today: **162 pins** (129 Main Campus, 19 COHS & Colleges, 14 UITH), **39 building outlines**, **54 path lines** including 3 walked on site. Pins are `verified: false` until confirmed on the ground (57 are verified so far). `data/paths-to-verify.csv` lists the paths to walk first.
 
 Sources: pins from OpenStreetMap and Google Maps listings shared by the team; paths traced from Esri imagery plus OpenStreetMap roads; building outlines from OpenStreetMap. Directions use hand-made routes in `data/routes.json` first (none yet), then routes over the traced network, then a straight-line estimate.
 
@@ -136,7 +143,7 @@ Everything is deployed and documented in **`docs/AWS-SETUP.md`** (addresses, how
 | Amplify Hosting | `amplify.yml` | App `Unilorin Nav`, branch `main`, auto-build on |
 | API Gateway (HTTP API) | `infra/template.yaml:85` | 3 routes, CORS limited to the site, throttled write routes |
 | Lambda (Node.js 24) | `infra/template.yaml:55`, `:195` | 2 functions, 256 MB, 10 s |
-| DynamoDB | `infra/template.yaml:23`, `:156` | Pins table: 36 items; walks table: 0 items, 12-month expiry on |
+| DynamoDB | `infra/template.yaml:23`, `:156` | Pins table: 36 items when checked (the app also shows every bundled pin the table lacks); walks table: 0 items, 12-month expiry on |
 | Amazon Location | `src/lib/mapStyle.ts:4-7`, `:65` | Map `unilorin-nav-map`; key limited to reading that map from the live site |
 | CloudFormation | `infra/template.yaml` | Stack `unilorin-nav`: `UPDATE_COMPLETE`, 17 resources |
 | IAM | `infra/template.yaml:34`, `:174` | 2 least-privilege roles |
@@ -162,6 +169,7 @@ Everything is deployed and documented in **`docs/AWS-SETUP.md`** (addresses, how
 
 ## Field work
 
+- Merge a survey: add the exported places to `data/pois.json` (set `verified: true`) and run `node scripts/walks-to-paths.mjs <footpaths.kml>` for the paths.
 - `/field` is an offline collector: stand at a place, use GPS, take a photo, save; walk a path to record it. Export `places.csv`, photos and `footpaths.kml`.
 - `docs/coordinates-to-confirm.pdf` and `docs/photo-checklist.pdf` list what to confirm and photograph.
 - **Walked paths:** tick "Save my walk" and use **Start**; the walk is saved on the phone. Merge it with `scripts/walks-to-paths.mjs` (see `data/README.md`).
@@ -178,5 +186,7 @@ Location data is personal data. Recorded walks stay on the phone. An opt-in uplo
 
 ## Known limits
 
-- Pins are unverified and paths are traced, not walked. Expect some wrong turns until the field trip is done.
+- Most pins are unverified and most paths are traced, not walked. Expect some wrong turns until more field trips are done.
+- Chemistry Department has no pin yet (the Block 2 pin is the Chemistry Laboratory).
+- Photos: places have no photos yet; they will be added from the team's own pictures.
 - Amazon Location route calculation is the possible next step for road routing beyond the campus.
