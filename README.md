@@ -175,7 +175,7 @@ Everything is deployed and documented in **`docs/AWS-SETUP.md`** (addresses, how
 - Merge a survey: add the exported places to `data/pois.json` (set `verified: true`) and run `node scripts/walks-to-paths.mjs <footpaths.kml>` for the paths.
 - `/field` is an offline collector: stand at a place, use GPS, take a photo, save; walk a path to record it. Export `places.csv`, photos and `footpaths.kml`.
 - `docs/coordinates-to-confirm.pdf` and `docs/photo-checklist.pdf` list what to confirm and photograph.
-- **Walked paths:** tick "Save my walk" and use **Start**; the walk is saved on the phone. Merge it with `scripts/walks-to-paths.mjs` (see `data/README.md`).
+- **Walked paths:** "Save my walk" is **switched off** in the public app (`WALK_TRACKING` in `src/lib/walkshare.ts`) while field work is paused and the legal review in `docs/PRIVACY.md` is pending. The Field collector links in the menus are hidden too (`FIELD_COLLECTOR_LINKS`); `/field` still opens for the team by its address. To use them again, set the flag back to `true` and redeploy; merge recorded walks with `scripts/walks-to-paths.mjs` (see `data/README.md`).
 
 ## Privacy
 

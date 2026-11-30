@@ -18,6 +18,8 @@ Plain-language note that matches the pop-up in the app. Keep the two in step.
 
 **Your control:** open Directions, tick "Save my walk" and choose "Change walk sharing". "Stop sharing and delete my walks" deletes everything shared from your phone's random code and turns sharing off. If you clear the app's data you lose that code and can no longer delete earlier walks yourself; they still expire after 12 months.
 
+**Current status (30 Nov 2026):** field work is paused, so walk recording ("Save my walk") and the public Field collector links are switched off in the app, and walk sharing was never turned on (nothing has been uploaded). They stay off until the points below are settled.
+
 **Location data is personal data.** Before publishing to a wider audience, check this note with the university (and, if needed, a lawyer) against the Nigeria Data Protection Act 2023.
 
 ## Open points for the university / a lawyer
