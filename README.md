@@ -141,7 +141,7 @@ Everything is deployed and documented in **`docs/AWS-SETUP.md`** (addresses, how
 | AWS service | Proof in the code | Proof in AWS |
 |---|---|---|
 | Amplify Hosting | `amplify.yml` | App `Unilorin Nav`, branch `main`, auto-build on |
-| API Gateway (HTTP API) | `infra/template.yaml:85` | 5 routes (`GET /pois`, `POST /walks`, `POST /walks/forget`, `POST /photos/upload-link`), CORS limited to the site, throttled write routes |
+| API Gateway (HTTP API) | `infra/template.yaml:85` | 4 routes (`GET /pois`, `POST /walks`, `POST /walks/forget`, `POST /photos/upload-link`), CORS limited to the site, throttled write routes |
 | Lambda (Node.js 24) | `infra/template.yaml:55`, `:195` | 4 functions (pins, walks, photo upload, photo save), 10 s timeout |
 | DynamoDB | `infra/template.yaml:23`, `:156` | Pins table: 162 items (checked against the live API), each may hold a `photo` and a `photos` list; walks table: 12-month expiry on |
 | Amazon Location | `src/lib/mapStyle.ts:4-7`, `:65` | Map `unilorin-nav-map`; key limited to reading that map from the live site |
