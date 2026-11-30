@@ -183,11 +183,10 @@ Location data is personal data. Recorded walks stay on the phone. An opt-in uplo
 
 - Map data: (c) OpenStreetMap contributors, ODbL. Satellite imagery: Esri World Imagery. Amazon map: Amazon Location Service with HERE data.
 - Libraries: MapLibre GL JS (BSD-3-Clause), Next.js and React (MIT). Icons: Material Icons (Apache-2.0). Fonts: Open Sans (Apache-2.0).
-- Built by ultraviolet01.
+- Built by Nexminds
 
 ## Known limits
 
 - Most pins are unverified and most paths are traced, not walked. Expect some wrong turns until more field trips are done.
-- Chemistry Department has no pin yet (the Block 2 pin is the Chemistry Laboratory).
 - Photos: the upload pipeline is live (S3 + CloudFront); places get photos as the team uploads them from the Field collector.
 - Amazon Location route calculation is the possible next step for road routing beyond the campus.
