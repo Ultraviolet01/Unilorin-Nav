@@ -18,7 +18,6 @@ https://github.com/user-attachments/assets/6bb5aa61-7994-4d43-85ea-3a69bafa3797
 - **Place cards** with the real building outline highlighted, share links (`/#p=<pin-id>`), and a "how to get to UITH and the colleges" cab and motor-park notice.
 - **Directions**: Walking or Cab, with route cards, alternative routes and a route that draws itself.
 - **Live navigation** (the **Start** button): your blue dot moves along the route, the map follows and turns with you, the line shrinks as you go, with distance, ETA, arrival, re-route when you leave the path, and Re-center.
-- **Save my walk**: records your GPS walk on the phone so real paths can replace traced ones (`WALK_TRACKING` in `src/lib/walkshare.ts`). Uploading walks to the team is built but **switched off** (see [Privacy](#privacy)).
 - **Field collector** (`/field`): works offline, captures GPS, photos and walked paths for the team.
 - **Offline**: app shell, pins, photos and the street map work without a connection.
 
