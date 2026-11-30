@@ -54,9 +54,11 @@ Coordinates are © OpenStreetMap contributors, ODbL (https://www.openstreetmap.o
 
 - `buildings.json`, 39 real building outlines for 29 pins, exported from OpenStreetMap (`npm run build-buildings`).
   They line up with the satellite image. Rendered as 3D-extruded footprints on the map.
-- `paths.json`, a connected walking network of ~10.3 km (roads, footpaths/shortcuts, the covered walkway) covering the
-  central campus plus the north (Atlantic Heights Hostel) and south (Mosque, roundabout, Stadium). 29 of the 30 pins are
-  reachable; only UITH (about 15 km away, separate site) is not. Built by `npm run trace-central`.
+- `paths.json`, a connected walking network of ~19.6 km (14.8 km roads, 4.4 km footpaths/shortcuts, 0.4 km covered
+  walkway; 55 lines, 3 walked on site) covering the central campus plus the north (Atlantic Heights Hostel) and south
+  (Mosque, roundabout, Stadium). 110 of the 129 Main Campus pins are within 150 m of the network (the distance the app
+  snaps to); the other 19, mostly hostels at the edge, still need paths. COHS (19 pins) and UITH (14) are separate
+  sites and are not on the network. Built by `npm run trace-central`, plus merged field walks.
   - Roads and footpaths were **traced by eye from Esri World Imagery** (zoom 18) and drawn back onto the imagery to check
     them; expect **roughly 5-10 m** error and some guessed short connectors into building entrances.
   - The covered walkway uses the OSM "Walkway" building outlines.
