@@ -33,11 +33,11 @@ Students who tick **Save my walk** and choose **Share my walks** upload their GP
 - **If a stack update ever fails with `UPDATE_ROLLBACK_FAILED`:** `ContinueUpdateRollback` (skip the stuck resource), fix the template, then deploy through a change set. (This happened once: the API stage named routes that did not exist yet; `DependsOn` now orders them.)
 
 ## Place photos
-- **Upload:** Field collector → Export tab → enter the team code once → photos upload on Save (or "Upload N photos"). The API checks the code and that the place exists, then returns a form valid **5 minutes** for **one JPEG of 1 KB–1 MB** at `photos/<place-id>/…`. The photo appears in the app on its own a few seconds later.
+- **Upload:** Field collector → Place → take up to **3 photos** (Remove undoes one) → Save, or Export tab → enter the team code once → "Upload N photos". The API checks the code and that the place exists, refuses a place that already has 3 photos (`MAX_PHOTOS` in the template), then returns a form valid **5 minutes** for **one JPEG of 1 KB–1 MB** at `photos/<place-id>/…`. Each photo appears in the place's gallery a few seconds later; the first photo also fills the older `photo` attribute.
 - **Protection:** bucket fully private (Block Public Access, encryption, HTTPS only); only the CloudFront distribution can read `photos/*`; the upload Lambda can only write `photos/*` and read the places table; the save Lambda can only set `photo` on places that exist; upload route throttled to 2 req/s.
 - **Team code leaked or a member leaves:** set a new one (the old one stops working at once):
   `aws cloudformation deploy --stack-name unilorin-nav --template-file infra/template.yaml --capabilities CAPABILITY_IAM --parameter-overrides PhotoUploadCode=<new code> --region eu-north-1` (other parameters keep their values).
-- **Remove a bad photo:** delete the object in the bucket, run `aws dynamodb update-item --table-name <TableName> --key '{"id":{"S":"<place-id>"}}' --update-expression "REMOVE photo, photoUpdated"`, then invalidate `/photos/<place-id>/*` on the distribution. Deleted or replaced photos stay recoverable for 30 days (bucket versioning).
+- **Remove a bad photo:** delete the object in the bucket, then take its URL out of the place's `photos` list (`aws dynamodb update-item ... --update-expression "REMOVE photos, photo, photoUpdated"` clears all of them; re-add the good ones with `SET photos = :list`), then invalidate `/photos/<place-id>/*` on the distribution. Deleted or replaced photos stay recoverable for 30 days (bucket versioning).
 - **Photos live only in DynamoDB**, not in `data/pois.json`; `npm run import-pois` keeps them.
 
 ## What protects it

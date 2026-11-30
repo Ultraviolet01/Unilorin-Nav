@@ -1,5 +1,5 @@
 "use client";
-import { type Poi } from "@/lib/pois";
+import { placePhotos, type Poi } from "@/lib/pois";
 import { CAT, Icon } from "./icons";
 
 interface Props {
@@ -46,7 +46,9 @@ export default function PlaceDetail({ poi: sel, pois, campusLabel, showTravel, o
           </div>
         );
       })()}
-      <div className="gm-photo">{sel.photo ? <img src={sel.photo} alt={sel.name} loading="lazy" /> : <><Icon name="photo" size={32} color="#9aa0a6" /><span>No photo yet</span></>}</div>
+      {(() => { const photos = placePhotos(sel); return photos.length
+        ? <div className="gm-gallery">{photos.map((src, i) => <img key={src} src={src} alt={`${sel.name}, photo ${i + 1} of ${photos.length}`} loading="lazy" />)}</div>
+        : <div className="gm-photo"><Icon name="photo" size={32} color="#9aa0a6" /><span>No photo yet</span></div>; })()}
       {sel.description && <div className="gm-info"><Icon name="info" size={22} color="#1a73e8" /><span>{sel.description}</span></div>}
       <button className="gm-info click" onClick={onCopyCoords}><Icon name="place" size={22} color="#1a73e8" /><span>{sel.lat.toFixed(6)}, {sel.lng.toFixed(6)}</span><Icon name="copy" size={18} color="#5f6368" /></button>
       <div className="gm-info"><Icon name="verified" size={22} color={sel.verified === false ? "#9aa0a6" : "#188038"} /><span>{sel.verified === false ? "Not yet confirmed, position from OpenStreetMap" : "Confirmed on the ground"}</span></div>

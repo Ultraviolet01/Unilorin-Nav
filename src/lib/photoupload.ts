@@ -2,6 +2,7 @@
 // The photo appears in the app on its own once S3 reports it (EventBridge -> Lambda sets the place's photo).
 const API = process.env.NEXT_PUBLIC_API_URL;
 export const CAN_UPLOAD_PHOTOS = !!API;
+export const MAX_PHOTOS = 3;   // must match MAX_PHOTOS in infra/template.yaml
 const CODE_KEY = "unilorin-photo-code";
 
 export const getUploadCode = () => { try { return localStorage.getItem(CODE_KEY) ?? ""; } catch { return ""; } };
@@ -12,6 +13,7 @@ export async function uploadPhoto(code: string, poiId: string, photo: Blob): Pro
   const r = await fetch(`${API}/photos/upload-link`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, poiId }) });
   if (r.status === 403) throw new Error("Wrong team code");
   if (r.status === 404) throw new Error("This place isn't in the online map yet");
+  if (r.status === 409) throw new Error(`This place already has its ${MAX_PHOTOS} photos`);
   if (!r.ok) throw new Error(`Upload link failed (${r.status})`);
   const { url, key, fields } = (await r.json()) as { url: string; key: string; fields: Record<string, string> };
   const form = new FormData();

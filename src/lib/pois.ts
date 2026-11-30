@@ -6,8 +6,11 @@ import { buildGraph, shortest, snap, type Graph } from "./graph";
 export type Category = "faculty" | "hostel" | "eatery" | "atm" | "gate" | "health" | "admin" | "cbt" | "uith" | "lecture" | "sports" | "worship" | "market" | "transport" | "department" | "snack" | "restroom";
 export interface Poi {
   id: string; name: string; category: Category; lat: number; lng: number;
-  description: string; photo?: string; campus: "main" | "mini" | "uith" | "cohs"; block?: number; verified?: boolean; source?: string; aliases?: string[];
+  description: string; photo?: string; photos?: string[]; campus: "main" | "mini" | "uith" | "cohs"; block?: number; verified?: boolean; source?: string; aliases?: string[];
 }
+/** Every photo of a place: the list added by uploads, plus the older single `photo` if it is not already in the list. */
+export const placePhotos = (p: Poi): string[] => [...new Set([...(p.photos ?? []), ...(p.photo ? [p.photo] : [])])];
+
 export type Mode = "walk" | "cab";
 export const WALK_M_PER_MIN = 80, CAB_M_PER_MIN = 330; // about 5 km/h on foot; about 20 km/h by cab on campus roads with stops
 export interface RouteOption {

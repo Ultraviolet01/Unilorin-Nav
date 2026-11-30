@@ -407,6 +407,7 @@ Resources:
           BUCKET: !Ref PhotoBucket
           TABLE_NAME: !Ref PoiTable
           UPLOAD_CODE: !Ref PhotoUploadCode
+          MAX_PHOTOS: "3"   # most photos one place can have (the gallery shows them all)
       Code:
         ZipFile: |
           // POST /photos/upload-link {code, poiId} -> a signed S3 form valid 5 minutes: one JPEG, 1 KB..1 MB, for that place only
@@ -421,8 +422,11 @@ Resources:
             let b; try { b = JSON.parse(e.body || "{}"); } catch { return out(400, { error: "bad json" }); }
             if (!timingSafeEqual(sha(b.code), sha(process.env.UPLOAD_CODE))) return out(403, { error: "wrong code" });
             if (!/^[a-z0-9-]{1,80}$/.test(b.poiId || "")) return out(400, { error: "poiId" });
-            const hit = await db.send(new GetItemCommand({ TableName: process.env.TABLE_NAME, Key: { id: { S: b.poiId } }, ProjectionExpression: "id" }));
+            const hit = await db.send(new GetItemCommand({ TableName: process.env.TABLE_NAME, Key: { id: { S: b.poiId } }, ProjectionExpression: "id, photo, photos" }));
             if (!hit.Item) return out(404, { error: "unknown place" });
+            const have = new Set((hit.Item.photos?.L || []).map((x) => x.S));
+            if (hit.Item.photo?.S) have.add(hit.Item.photo.S);   // the older single-photo attribute counts too
+            if (have.size >= Number(process.env.MAX_PHOTOS || 3)) return out(409, { error: "this place already has its photos" });
             const now = new Date(), amzDate = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""), day = amzDate.slice(0, 8);
             const region = process.env.AWS_REGION, bucket = process.env.BUCKET, key = `photos/${b.poiId}/${now.getTime()}-${randomUUID().slice(0, 8)}.jpg`;
             const cred = `${process.env.AWS_ACCESS_KEY_ID}/${day}/${region}/s3/aws4_request`;
@@ -492,17 +496,22 @@ Resources:
           BASE_URL: !Sub "https://${PhotoDistribution.DomainName}"
       Code:
         ZipFile: |
-          // EventBridge "Object Created" for photos/<poiId>/<file>.jpg -> set that place's photo (existing places only)
+          // EventBridge "Object Created" for photos/<poiId>/<file>.jpg -> add that photo to the place's list "photos"
+          // (existing places only; the same photo is never added twice, so a redelivered event is harmless).
+          // The first photo also fills the older single "photo" attribute, which the app falls back to.
           const { DynamoDBClient, UpdateItemCommand } = require("@aws-sdk/client-dynamodb");
           const db = new DynamoDBClient({});
           exports.handler = async (e) => {
             const key = e.detail?.object?.key || "", m = key.match(/^photos\/([a-z0-9-]{1,80})\/\d{10,16}-[0-9a-f]{8}\.jpg$/);
             if (!m) { console.log("ignored", key); return; }
+            const url = `${process.env.BASE_URL}/${key}`;
             try {
-              await db.send(new UpdateItemCommand({ TableName: process.env.TABLE_NAME, Key: { id: { S: m[1] } }, ConditionExpression: "attribute_exists(id)",
-                UpdateExpression: "SET photo = :u, photoUpdated = :t", ExpressionAttributeValues: { ":u": { S: `${process.env.BASE_URL}/${key}` }, ":t": { S: new Date().toISOString() } } }));
-              console.log("photo set", m[1], key);
-            } catch (x) { if (x.name !== "ConditionalCheckFailedException") throw x; console.log("no such place", m[1]); }
+              await db.send(new UpdateItemCommand({ TableName: process.env.TABLE_NAME, Key: { id: { S: m[1] } },
+                ConditionExpression: "attribute_exists(id) AND (attribute_not_exists(photos) OR NOT contains(photos, :u))",
+                UpdateExpression: "SET photos = list_append(if_not_exists(photos, :empty), :new), photo = if_not_exists(photo, :u), photoUpdated = :t",
+                ExpressionAttributeValues: { ":u": { S: url }, ":new": { L: [{ S: url }] }, ":empty": { L: [] }, ":t": { S: new Date().toISOString() } } }));
+              console.log("photo added", m[1], key);
+            } catch (x) { if (x.name !== "ConditionalCheckFailedException") throw x; console.log("skipped (no such place, or already added)", m[1], key); }
           };
 
   PhotoSaveRule:

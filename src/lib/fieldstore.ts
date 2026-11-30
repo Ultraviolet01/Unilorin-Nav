@@ -1,5 +1,8 @@
 // Offline storage for the field collector: records/tracks in localStorage, photos in IndexedDB.
-export interface FieldRecord { key: string; name: string; category: string; campus: string; lat: number; lng: number; acc: number; note: string; ts: string; hasPhoto: boolean; custom?: boolean; photoUploaded?: boolean }
+export interface FieldRecord { key: string; name: string; category: string; campus: string; lat: number; lng: number; acc: number; note: string; ts: string; hasPhoto: boolean; custom?: boolean; photoUploaded?: boolean; photoCount?: number; uploaded?: number }
+// photoCount = photos taken for the place (old records only have hasPhoto); uploaded = how many of them reached the map
+export const slotsOf = (r: FieldRecord) => r.photoCount ?? (r.hasPhoto ? 1 : 0);
+export const uploadedOf = (r: FieldRecord) => r.uploaded ?? (r.photoUploaded ? 1 : 0);
 export interface FieldTrack { id: string; from: string; to: string; label: string; kind: string; points: [number, number][]; ts: string; meters: number; uploaded?: boolean }
 export interface FieldState { collector: string; records: Record<string, FieldRecord>; tracks: FieldTrack[] }
 
@@ -12,9 +15,11 @@ export const saveState = (s: FieldState) => { try { localStorage.setItem(LS, JSO
 
 const open = () => new Promise<IDBDatabase>((res, rej) => { const r = indexedDB.open("unilorin-field", 1); r.onupgradeneeded = () => r.result.createObjectStore("photos"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const tx = async <T,>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => { const db = await open(); return new Promise<T>((res, rej) => { const t = db.transaction("photos", mode), r = f(t.objectStore("photos")); t.oncomplete = () => res(r.result); t.onerror = () => rej(t.error); }); };
-export const putPhoto = (k: string, b: Blob) => tx("readwrite", (s) => s.put(b, k));
-export const getPhoto = (k: string) => tx<Blob | undefined>("readonly", (s) => s.get(k));
-export const delPhoto = (k: string) => tx("readwrite", (s) => s.delete(k));
+// slot 0 uses the place key (as before); later photos use "key#1", "key#2"
+const slotKey = (k: string, i: number) => (i === 0 ? k : `${k}#${i}`);
+export const putPhoto = (k: string, b: Blob, i = 0) => tx("readwrite", (s) => s.put(b, slotKey(k, i)));
+export const getPhoto = (k: string, i = 0) => tx<Blob | undefined>("readonly", (s) => s.get(slotKey(k, i)));
+export const delPhoto = (k: string, i = 0) => tx("readwrite", (s) => s.delete(slotKey(k, i)));
 export const clearPhotos = () => tx("readwrite", (s) => s.clear());
 
 export async function shrink(file: File, max = 1280): Promise<Blob> {
