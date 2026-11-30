@@ -141,9 +141,9 @@ Everything is deployed and documented in **`docs/AWS-SETUP.md`** (addresses, how
 | AWS service | Proof in the code | Proof in AWS |
 |---|---|---|
 | Amplify Hosting | `amplify.yml` | App `Unilorin Nav`, branch `main`, auto-build on |
-| API Gateway (HTTP API) | `infra/template.yaml:85` | 3 routes, CORS limited to the site, throttled write routes |
-| Lambda (Node.js 24) | `infra/template.yaml:55`, `:195` | 2 functions, 256 MB, 10 s |
-| DynamoDB | `infra/template.yaml:23`, `:156` | Pins table: 36 items when checked (the app also shows every bundled pin the table lacks); walks table: 0 items, 12-month expiry on |
+| API Gateway (HTTP API) | `infra/template.yaml:85` | 5 routes (`GET /pois`, `POST /walks`, `POST /walks/forget`, `POST /photos/upload-link`), CORS limited to the site, throttled write routes |
+| Lambda (Node.js 24) | `infra/template.yaml:55`, `:195` | 4 functions (pins, walks, photo upload, photo save), 10 s timeout |
+| DynamoDB | `infra/template.yaml:23`, `:156` | Pins table: 162 items (checked against the live API), each may hold a `photo` and a `photos` list; walks table: 12-month expiry on |
 | Amazon Location | `src/lib/mapStyle.ts:4-7`, `:65` | Map `unilorin-nav-map`; key limited to reading that map from the live site |
 | CloudFormation | `infra/template.yaml` | Stack `unilorin-nav`: `UPDATE_COMPLETE`, 17 resources |
 | IAM | `infra/template.yaml:34`, `:174` | 2 least-privilege roles |
@@ -187,5 +187,5 @@ Location data is personal data. Recorded walks stay on the phone. An opt-in uplo
 ## Known limits
 
 - Most pins are unverified and most paths are traced, not walked. Expect some wrong turns until more field trips are done.
-- Photos: the upload pipeline is live (S3 + CloudFront); places get photos as the team uploads them from the Field collector.
+- Photos: the upload pipeline is live (S3 + CloudFront). Each place currently has one photo (46 places have one). The code for up to 3 photos per place and the place gallery is on `main` but **not yet deployed**: the backend stack update has to be run first (see `docs/AWS-SETUP.md`), or the Field collector will replace a place's photo instead of adding one.
 - Amazon Location route calculation is the possible next step for road routing beyond the campus.
