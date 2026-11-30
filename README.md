@@ -8,7 +8,7 @@ A campus navigation app for University of Ilorin students, installable as a phon
 
 ## Demo
 
-[`docs/demo.mp4`](docs/demo.mp4) (43 s): search, directions, live navigation with a simulated walk, and arrival, recorded from the real app.
+https://github.com/user-attachments/assets/6bb5aa61-7994-4d43-85ea-3a69bafa3797
 
 ## What it does
 
@@ -18,7 +18,6 @@ A campus navigation app for University of Ilorin students, installable as a phon
 - **Place cards** with the real building outline highlighted, share links (`/#p=<pin-id>`), and a "how to get to UITH and the colleges" cab and motor-park notice.
 - **Directions**: Walking or Cab, with route cards, alternative routes and a route that draws itself.
 - **Live navigation** (the **Start** button): your blue dot moves along the route, the map follows and turns with you, the line shrinks as you go, with distance, ETA, arrival, re-route when you leave the path, and Re-center.
-- **Save my walk**: records your GPS walk on the phone so real paths can replace traced ones (`WALK_TRACKING` in `src/lib/walkshare.ts`). Uploading walks to the team is built but **switched off** (see [Privacy](#privacy)).
 - **Field collector** (`/field`): works offline, captures GPS, photos and walked paths for the team.
 - **Offline**: app shell, pins, photos and the street map work without a connection.
 
@@ -68,8 +67,6 @@ A campus navigation app for University of Ilorin students, installable as a phon
 | **Amazon S3** | Private bucket holding place photos; the field team uploads through short-lived signed forms | `infra/template.yaml` (`PhotoBucket`, `PhotoUploadFunction`); called from `src/lib/photoupload.ts` |
 | **Amazon CloudFront** | Serves the photos fast and cached; the only way to read the bucket (origin access control); access logs to CloudWatch | `infra/template.yaml` (`PhotoDistribution`, `PhotoOAC`), `infra/cdn-logs.yaml` |
 | **Amazon EventBridge** | A new photo in S3 triggers the Lambda that attaches it to its place | `infra/template.yaml` (`PhotoSaveRule`, `PhotoSaveFunction`) |
-
-Not used: Cognito (photo uploads use a shared team code) and WAF.
 
 **Tooling:** Node scripts (`scripts/*.mjs`), one Python script for the field PDFs (`scripts/make-field-pdfs.py`), `cfn-lint`, and Playwright for browser testing during development (not part of the repo).
 
@@ -185,11 +182,10 @@ Location data is personal data. Recorded walks stay on the phone. An opt-in uplo
 
 - Map data: (c) OpenStreetMap contributors, ODbL. Satellite imagery: Esri World Imagery. Amazon map: Amazon Location Service with HERE data.
 - Libraries: MapLibre GL JS (BSD-3-Clause), Next.js and React (MIT). Icons: Material Icons (Apache-2.0). Fonts: Open Sans (Apache-2.0).
-- Built by ultraviolet01.
+- Built by Nexminds
 
 ## Known limits
 
 - Most pins are unverified and most paths are traced, not walked. Expect some wrong turns until more field trips are done.
-- Chemistry Department has no pin yet (the Block 2 pin is the Chemistry Laboratory).
 - Photos: the upload pipeline is live (S3 + CloudFront); places get photos as the team uploads them from the Field collector.
 - Amazon Location route calculation is the possible next step for road routing beyond the campus.
