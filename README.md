@@ -66,7 +66,11 @@ A campus navigation app for University of Ilorin students, installable as a phon
 | **AWS CloudFormation** | One stack, `unilorin-nav`, for everything except the website | `infra/template.yaml` (checked with `cfn-lint`) |
 | **AWS IAM** | Least-privilege roles: the pins function can only `Scan` its table, the walks function only write its own | `infra/template.yaml` |
 
-Not used: S3 and Cognito (there are no logins or file uploads to a bucket). Photos ship inside the site.
+| **Amazon S3** | Private bucket holding place photos; the field team uploads through short-lived signed forms | `infra/template.yaml` (`PhotoBucket`, `PhotoUploadFunction`); called from `src/lib/photoupload.ts` |
+| **Amazon CloudFront** | Serves the photos fast and cached; the only way to read the bucket (origin access control); access logs to CloudWatch | `infra/template.yaml` (`PhotoDistribution`, `PhotoOAC`), `infra/cdn-logs.yaml` |
+| **Amazon EventBridge** | A new photo in S3 triggers the Lambda that attaches it to its place | `infra/template.yaml` (`PhotoSaveRule`, `PhotoSaveFunction`) |
+
+Not used: Cognito (photo uploads use a shared team code) and WAF.
 
 **Tooling:** Node scripts (`scripts/*.mjs`), one Python script for the field PDFs (`scripts/make-field-pdfs.py`), `cfn-lint`, and Playwright for browser testing during development (not part of the repo).
 
@@ -188,5 +192,5 @@ Location data is personal data. Recorded walks stay on the phone. An opt-in uplo
 
 - Most pins are unverified and most paths are traced, not walked. Expect some wrong turns until more field trips are done.
 - Chemistry Department has no pin yet (the Block 2 pin is the Chemistry Laboratory).
-- Photos: places have no photos yet; they will be added from the team's own pictures.
+- Photos: the upload pipeline is live (S3 + CloudFront); places get photos as the team uploads them from the Field collector.
 - Amazon Location route calculation is the possible next step for road routing beyond the campus.

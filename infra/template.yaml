@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Unilorin Navigator backend - POI database + API (DynamoDB, Lambda, API Gateway HTTP API), an opt-in walk-sharing endpoint, and an Amazon Location map with a referrer-restricted key.
+Description: Unilorin Navigator backend - POI database + API (DynamoDB, Lambda, API Gateway HTTP API), an opt-in walk-sharing endpoint, an Amazon Location map with a referrer-restricted key, and place photos (private S3 bucket served through CloudFront).
 
 # Deploy (eu-north-1):
 #   aws cloudformation deploy --template-file infra/template.yaml --stack-name unilorin-nav --capabilities CAPABILITY_IAM \
@@ -18,6 +18,11 @@ Parameters:
     Default: VectorHereExplore
     AllowedValues: [VectorHereExplore, VectorEsriStreets, VectorEsriNavigation, VectorOpenDataStandardLight]
     Description: Amazon Location map style for the "Map" view.
+  PhotoUploadCode:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    Description: Shared code the map team types into the Field collector to upload photos. Change it with a stack update if it leaks.
 
 Resources:
   PoiTable:
@@ -110,7 +115,7 @@ Resources:
 
   ApiStage:
     Type: AWS::ApiGatewayV2::Stage
-    DependsOn: [WalkRoute, WalkForgetRoute]   # the stage's per-route throttles name these routes, so they must exist first
+    DependsOn: [WalkRoute, WalkForgetRoute, PhotoUploadRoute]   # the stage's per-route throttles name these routes, so they must exist first
     Properties:
       ApiId: !Ref HttpApi
       StageName: $default
@@ -124,6 +129,9 @@ Resources:
           ThrottlingRateLimit: 5
         "POST /walks/forget":
           ThrottlingBurstLimit: 4
+          ThrottlingRateLimit: 2
+        "POST /photos/upload-link":
+          ThrottlingBurstLimit: 5
           ThrottlingRateLimit: 2
 
   ApiInvokePermission:
@@ -268,6 +276,259 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/POST/walks*"
 
+  # ---- Place photos: private bucket, read only through CloudFront; the team uploads with short-lived signed forms ----
+  PhotoBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+            BucketKeyEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: tidy-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30   # replaced or deleted photos stay recoverable for 30 days
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Ref AllowedOrigin, "http://localhost:3000"]
+            AllowedMethods: [POST]
+            AllowedHeaders: ["*"]
+            MaxAge: 3600
+      NotificationConfiguration:
+        EventBridgeConfiguration:
+          EventBridgeEnabled: true   # new photos reach PhotoSaveFunction via EventBridge (avoids a bucket <-> function <-> CDN cycle)
+
+  PhotoOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-photos-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  PhotoDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: Unilorin Nav place photos
+        Enabled: true
+        HttpVersion: http2and3
+        PriceClass: PriceClass_All   # includes edge locations in Africa, where the users are
+        Origins:
+          - Id: photos
+            DomainName: !GetAtt PhotoBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt PhotoOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: photos
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized (looked up, Nov 2026)
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy (looked up, Nov 2026)
+
+  PhotoBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PhotoBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt PhotoBucket.Arn, !Sub "${PhotoBucket.Arn}/*"]
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+          - Sid: CloudFrontReadsPhotos
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${PhotoBucket.Arn}/photos/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${PhotoDistribution}"
+                AWS:SourceAccount: !Ref AWS::AccountId
+
+  PhotoUploadFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+      Policies:
+        - PolicyName: SignPhotoUploads
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject   # the signed form uploads with this role's permissions, so it can only write under photos/
+                Resource: !Sub "${PhotoBucket.Arn}/photos/*"
+              - Effect: Allow
+                Action: dynamodb:GetItem
+                Resource: !GetAtt PoiTable.Arn
+
+  PhotoUploadFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Role: !GetAtt PhotoUploadFunctionRole.Arn
+      Timeout: 10
+      MemorySize: 256
+      Environment:
+        Variables:
+          BUCKET: !Ref PhotoBucket
+          TABLE_NAME: !Ref PoiTable
+          UPLOAD_CODE: !Ref PhotoUploadCode
+      Code:
+        ZipFile: |
+          // POST /photos/upload-link {code, poiId} -> a signed S3 form valid 5 minutes: one JPEG, 1 KB..1 MB, for that place only
+          const { createHash, createHmac, timingSafeEqual, randomUUID } = require("node:crypto");
+          const { DynamoDBClient, GetItemCommand } = require("@aws-sdk/client-dynamodb");
+          const db = new DynamoDBClient({});
+          const out = (c, o) => ({ statusCode: c, headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) });
+          const sha = (s) => createHash("sha256").update(String(s)).digest();
+          const hmac = (k, s) => createHmac("sha256", k).update(s).digest();
+          exports.handler = async (e) => {
+            if ((e.body || "").length > 2000) return out(413, { error: "too large" });
+            let b; try { b = JSON.parse(e.body || "{}"); } catch { return out(400, { error: "bad json" }); }
+            if (!timingSafeEqual(sha(b.code), sha(process.env.UPLOAD_CODE))) return out(403, { error: "wrong code" });
+            if (!/^[a-z0-9-]{1,80}$/.test(b.poiId || "")) return out(400, { error: "poiId" });
+            const hit = await db.send(new GetItemCommand({ TableName: process.env.TABLE_NAME, Key: { id: { S: b.poiId } }, ProjectionExpression: "id" }));
+            if (!hit.Item) return out(404, { error: "unknown place" });
+            const now = new Date(), amzDate = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""), day = amzDate.slice(0, 8);
+            const region = process.env.AWS_REGION, bucket = process.env.BUCKET, key = `photos/${b.poiId}/${now.getTime()}-${randomUUID().slice(0, 8)}.jpg`;
+            const cred = `${process.env.AWS_ACCESS_KEY_ID}/${day}/${region}/s3/aws4_request`;
+            const policy = Buffer.from(JSON.stringify({ expiration: new Date(now.getTime() + 300000).toISOString(), conditions: [
+              { bucket }, { key }, { "Content-Type": "image/jpeg" }, ["content-length-range", 1000, 1048576],
+              { "x-amz-algorithm": "AWS4-HMAC-SHA256" }, { "x-amz-credential": cred }, { "x-amz-date": amzDate }, { "x-amz-security-token": process.env.AWS_SESSION_TOKEN }] })).toString("base64");
+            const sig = createHmac("sha256", hmac(hmac(hmac(hmac("AWS4" + process.env.AWS_SECRET_ACCESS_KEY, day), region), "s3"), "aws4_request")).update(policy).digest("hex");
+            return out(200, { url: `https://${bucket}.s3.${region}.amazonaws.com/`, key, fields: { key, "Content-Type": "image/jpeg", "x-amz-algorithm": "AWS4-HMAC-SHA256",
+              "x-amz-credential": cred, "x-amz-date": amzDate, "x-amz-security-token": process.env.AWS_SESSION_TOKEN, Policy: policy, "X-Amz-Signature": sig } });
+          };
+
+  PhotoUploadIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt PhotoUploadFunction.Arn
+      PayloadFormatVersion: "2.0"
+
+  PhotoUploadRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: POST /photos/upload-link
+      Target: !Sub "integrations/${PhotoUploadIntegration}"
+
+  PhotoUploadInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref PhotoUploadFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/POST/photos/upload-link"
+
+  PhotoSaveFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+      Policies:
+        - PolicyName: SetPlacePhoto
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt PoiTable.Arn
+
+  PhotoSaveFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Role: !GetAtt PhotoSaveFunctionRole.Arn
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref PoiTable
+          BASE_URL: !Sub "https://${PhotoDistribution.DomainName}"
+      Code:
+        ZipFile: |
+          // EventBridge "Object Created" for photos/<poiId>/<file>.jpg -> set that place's photo (existing places only)
+          const { DynamoDBClient, UpdateItemCommand } = require("@aws-sdk/client-dynamodb");
+          const db = new DynamoDBClient({});
+          exports.handler = async (e) => {
+            const key = e.detail?.object?.key || "", m = key.match(/^photos\/([a-z0-9-]{1,80})\/\d{10,16}-[0-9a-f]{8}\.jpg$/);
+            if (!m) { console.log("ignored", key); return; }
+            try {
+              await db.send(new UpdateItemCommand({ TableName: process.env.TABLE_NAME, Key: { id: { S: m[1] } }, ConditionExpression: "attribute_exists(id)",
+                UpdateExpression: "SET photo = :u, photoUpdated = :t", ExpressionAttributeValues: { ":u": { S: `${process.env.BASE_URL}/${key}` }, ":t": { S: new Date().toISOString() } } }));
+              console.log("photo set", m[1], key);
+            } catch (x) { if (x.name !== "ConditionalCheckFailedException") throw x; console.log("no such place", m[1]); }
+          };
+
+  PhotoSaveRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: New place photo uploaded -> attach it to the place
+      EventPattern:
+        source: [aws.s3]
+        detail-type: [Object Created]
+        detail:
+          bucket:
+            name: [!Ref PhotoBucket]
+          object:
+            key: [{ prefix: photos/ }]
+      Targets:
+        - Id: save-photo
+          Arn: !GetAtt PhotoSaveFunction.Arn
+
+  PhotoSaveInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref PhotoSaveFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt PhotoSaveRule.Arn
+
 Outputs:
   ApiUrl:
     Description: Build-time setting NEXT_PUBLIC_API_URL
@@ -284,3 +545,12 @@ Outputs:
   WalkTableName:
     Description: DynamoDB table holding walks that students chose to share (read it with an admin profile, never from the website)
     Value: !Ref WalkTable
+  PhotoBucketName:
+    Description: Private S3 bucket holding place photos (read only through CloudFront)
+    Value: !Ref PhotoBucket
+  PhotoBaseUrl:
+    Description: Public address of the photos (CloudFront)
+    Value: !Sub "https://${PhotoDistribution.DomainName}"
+  PhotoDistributionId:
+    Description: CloudFront distribution serving the photos (used by the us-east-1 logging stack)
+    Value: !Ref PhotoDistribution

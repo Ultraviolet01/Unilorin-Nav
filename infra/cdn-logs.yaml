@@ -1,0 +1,43 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Unilorin Navigator - access logs of the photo CloudFront distribution into CloudWatch Logs. CloudFront log delivery is set up in us-east-1, so this small stack lives there; everything else is in eu-north-1.
+
+# Deploy (us-east-1), after the main stack:
+#   aws cloudformation deploy --region us-east-1 --stack-name unilorin-nav-cdn-logs --template-file infra/cdn-logs.yaml \
+#     --parameter-overrides DistributionId=<PhotoDistributionId output of unilorin-nav>
+# Read the logs: CloudWatch (us-east-1) -> Log groups -> /unilorin-nav/cloudfront/photos
+
+Parameters:
+  DistributionId:
+    Type: String
+    AllowedPattern: "^[A-Z0-9]{8,20}$"
+    Description: PhotoDistributionId output of the unilorin-nav stack
+
+Resources:
+  PhotoAccessLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /unilorin-nav/cloudfront/photos
+      RetentionInDays: 30
+
+  PhotoLogSource:
+    Type: AWS::Logs::DeliverySource
+    Properties:
+      Name: unilorin-nav-photos-cdn
+      LogType: ACCESS_LOGS
+      ResourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}"
+
+  PhotoLogDestination:
+    Type: AWS::Logs::DeliveryDestination
+    Properties:
+      Name: unilorin-nav-photos-cdn-logs
+      DestinationResourceArn: !GetAtt PhotoAccessLogs.Arn
+
+  PhotoLogDelivery:
+    Type: AWS::Logs::Delivery
+    Properties:
+      DeliverySourceName: !Ref PhotoLogSource
+      DeliveryDestinationArn: !GetAtt PhotoLogDestination.Arn
+
+Outputs:
+  LogGroupName:
+    Value: !Ref PhotoAccessLogs

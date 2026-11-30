@@ -9,9 +9,11 @@
 | Pins database | DynamoDB (on-demand) | table from stack output `TableName` (30 pins) |
 | "Amazon Map" view | Amazon Location Service (HERE Explore style) + key restricted to map tiles, this map, this site | map `unilorin-nav-map`, key `unilorin-nav-web-key` |
 | Shared walks (opt-in) | API Gateway `POST /walks` and `POST /walks/forget` → Lambda → DynamoDB | table from stack output `WalkTableName`; see `docs/PRIVACY.md` |
-| Everything above except the website | one CloudFormation stack | `unilorin-nav` (`infra/template.yaml`) |
+| Place photos | private S3 bucket → CloudFront (origin access control); team uploads via `POST /photos/upload-link` → signed S3 form; S3 → EventBridge → Lambda attaches the photo to the place | photos at **https://d2c0reqigeaay.cloudfront.net**, bucket `unilorin-nav-photobucket-umd0pg3asszb`, distribution `EF25C5FWQT8MV` |
+| Photo access logs | CloudFront → CloudWatch Logs (us-east-1, 30-day retention) | log group `/unilorin-nav/cloudfront/photos`, stack `unilorin-nav-cdn-logs` (`infra/cdn-logs.yaml`) |
+| Everything above except the website and the photo logs | one CloudFormation stack | `unilorin-nav` (`infra/template.yaml`) |
 
-Not used: S3 (photos are served by Amplify from `public/photos`), Cognito (no logins).
+Not used: Cognito (no logins: photo uploads use a shared team code), WAF (the photo distribution only serves cached images).
 The Map (OpenStreetMap), Dark and Satellite views do not use AWS; "Amazon Map" is the AWS-powered view and is offered only on builds that have the Amazon Location settings.
 
 ## Publishing changes (automatic)
@@ -29,6 +31,14 @@ Students who tick **Save my walk** and choose **Share my walks** upload their GP
 - **Take them out for review:** `WALK_TABLE=<WalkTableName> AWS_PROFILE=unilorin node scripts/export-walks.mjs shared-walks.kml`, then `node scripts/walks-to-paths.mjs shared-walks.kml --dry`.
 - **Person asks to be deleted:** the app has "Stop sharing and delete my walks" (calls `/walks/forget`). Nothing else is needed.
 - **If a stack update ever fails with `UPDATE_ROLLBACK_FAILED`:** `ContinueUpdateRollback` (skip the stuck resource), fix the template, then deploy through a change set. (This happened once: the API stage named routes that did not exist yet; `DependsOn` now orders them.)
+
+## Place photos
+- **Upload:** Field collector → Export tab → enter the team code once → photos upload on Save (or "Upload N photos"). The API checks the code and that the place exists, then returns a form valid **5 minutes** for **one JPEG of 1 KB–1 MB** at `photos/<place-id>/…`. The photo appears in the app on its own a few seconds later.
+- **Protection:** bucket fully private (Block Public Access, encryption, HTTPS only); only the CloudFront distribution can read `photos/*`; the upload Lambda can only write `photos/*` and read the places table; the save Lambda can only set `photo` on places that exist; upload route throttled to 2 req/s.
+- **Team code leaked or a member leaves:** set a new one (the old one stops working at once):
+  `aws cloudformation deploy --stack-name unilorin-nav --template-file infra/template.yaml --capabilities CAPABILITY_IAM --parameter-overrides PhotoUploadCode=<new code> --region eu-north-1` (other parameters keep their values).
+- **Remove a bad photo:** delete the object in the bucket, run `aws dynamodb update-item --table-name <TableName> --key '{"id":{"S":"<place-id>"}}' --update-expression "REMOVE photo, photoUpdated"`, then invalidate `/photos/<place-id>/*` on the distribution. Deleted or replaced photos stay recoverable for 30 days (bucket versioning).
+- **Photos live only in DynamoDB**, not in `data/pois.json`; `npm run import-pois` keeps them.
 
 ## What protects it
 - **API (read):** CORS allows only the website's address; rate limit 25 req/s (burst 50); the Lambda can only `Scan` its own table. No login, the data is public and read-only.
@@ -55,6 +65,8 @@ Free plan with $100 credits. At this traffic everything is inside the free tier 
 
 ## Remove everything
 ```bash
-aws cloudformation delete-stack --stack-name unilorin-nav --region eu-north-1     # table, Lambda, API, map, key
+aws s3 rm s3://unilorin-nav-photobucket-umd0pg3asszb --recursive                   # empty the photo bucket first (and its old versions in the console)
+aws cloudformation delete-stack --stack-name unilorin-nav-cdn-logs --region us-east-1
+aws cloudformation delete-stack --stack-name unilorin-nav --region eu-north-1     # table, Lambdas, API, map, key, photo bucket, CloudFront
 aws amplify delete-app --app-id d3dk1xzoo5ual9 --region eu-north-1               # the website
 ```

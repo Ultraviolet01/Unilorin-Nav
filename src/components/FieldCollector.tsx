@@ -2,10 +2,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import pois from "../../data/pois.json";
 import { csvCell, parseCsv, slug } from "@/lib/csv";
+import { CAN_UPLOAD_PHOTOS, getUploadCode, setUploadCode, uploadPhoto } from "@/lib/photoupload";
 import { bestFix, clearPhotos, delPhoto, getPhoto, loadState, metersBetween, putPhoto, saveState, shrink, type FieldRecord, type FieldState, type FieldTrack } from "@/lib/fieldstore";
 
 const CATS = ["faculty", "hostel", "eatery", "atm", "gate", "health", "admin", "cbt", "uith", "lecture", "sports", "worship", "market", "transport", "department", "snack", "restroom"];
-interface Item { key: string; name: string; category: string; campus: string; hint: string; current?: { lat: number; lng: number }; recheck: boolean }
+interface Item { key: string; name: string; category: string; campus: string; hint: string; current?: { lat: number; lng: number }; recheck: boolean; poiId?: string }
 
 const download = (name: string, data: Blob | string, type = "text/plain") => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -26,12 +27,13 @@ export default function FieldCollector({ csv }: { csv: string }) {
   const [rec, setRec] = useState<{ pts: [number, number][]; meters: number; acc: number } | null>(null);
   const watch = useRef<number | null>(null);
 
-  useEffect(() => { setSt(loadState()); setLoaded(true); }, []);
+  const [code, setCode] = useState("");
+  useEffect(() => { setSt(loadState()); setLoaded(true); setCode(getUploadCode()); }, []);
   useEffect(() => { if (loaded) saveState(st); }, [st, loaded]);
 
   const items = useMemo(() => {
     const m = new Map<string, Item>();
-    for (const p of pois as any[]) m.set(slug(p.name), { key: slug(p.name), name: p.name, category: p.category, campus: p.campus, hint: p.description, current: { lat: p.lat, lng: p.lng }, recheck: true });
+    for (const p of pois as any[]) m.set(slug(p.name), { key: slug(p.name), name: p.name, category: p.category, campus: p.campus, hint: p.description, current: { lat: p.lat, lng: p.lng }, recheck: true, poiId: p.id });
     for (const r of parseCsv(csv)) { const k = slug(r.name); if (!m.has(k)) m.set(k, { key: k, name: r.name, category: r.category, campus: r.campus || "main", hint: r.description, recheck: false }); }
     for (const r of Object.values(st.records)) if (r.custom && !m.has(r.key)) m.set(r.key, { key: r.key, name: r.name, category: r.category, campus: r.campus, hint: "Added in the field", recheck: false });
     return [...m.values()];
@@ -60,8 +62,12 @@ export default function FieldCollector({ csv }: { csv: string }) {
     if (!item || !gps) return;
     const rec: FieldRecord = { key: item.key, name: item.name, category: item.category, campus: item.campus, lat: +gps.lat.toFixed(6), lng: +gps.lng.toFixed(6), acc: Math.round(gps.acc), note, ts: new Date().toISOString(), hasPhoto: !!photo, custom: st.records[item.key]?.custom };
     if (photo) await putPhoto(item.key, photo); else await delPhoto(item.key).catch(() => {});
+    let note2 = "";
+    if (photo && item.poiId && code && CAN_UPLOAD_PHOTOS && navigator.onLine) {
+      try { await uploadPhoto(code, item.poiId, photo); rec.photoUploaded = true; note2 = " and photo uploaded"; } catch (e: any) { note2 = `, photo not uploaded yet: ${e.message}`; }
+    } else if (photo && item.poiId && CAN_UPLOAD_PHOTOS) note2 = code ? " (photo will upload when you're online)" : " (enter the team code in Export to upload photos)";
     setSt((s) => ({ ...s, records: { ...s.records, [item.key]: rec } }));
-    setMsg("Saved ✔"); setSel(null);
+    setMsg(`Saved ✔${note2}`); setSel(null);
   }
 
   function addCustom() {
@@ -103,6 +109,19 @@ export default function FieldCollector({ csv }: { csv: string }) {
     else setMsg("Sharing files isn't supported here, use the download buttons instead.");
   }
   async function downloadPhotos() { for (const r of real.filter((r) => r.hasPhoto)) { const b = await getPhoto(r.key); if (b) { download(`${r.key}.jpg`, b); await new Promise((x) => setTimeout(x, 400)); } } }
+  const poiIdOf = (k: string) => items.find((i) => i.key === k)?.poiId;
+  const pendingPhotos = real.filter((r) => r.hasPhoto && !r.photoUploaded && poiIdOf(r.key));
+  async function uploadPending() {
+    if (!code) { setMsg("Enter the team code first"); return; }
+    setBusy(true); let ok = 0, err = "";
+    for (const r of pendingPhotos) {
+      const b = await getPhoto(r.key), id = poiIdOf(r.key); if (!b || !id) continue;
+      setMsg(`Uploading ${ok + 1} of ${pendingPhotos.length}… ${r.name}`);
+      try { await uploadPhoto(code, id, b); ok++; setSt((s) => ({ ...s, records: { ...s.records, [r.key]: { ...s.records[r.key], photoUploaded: true } } })); }
+      catch (e: any) { err = e.message; if (err === "Wrong team code") break; }
+    }
+    setBusy(false); setMsg(`${ok} photo${ok === 1 ? "" : "s"} uploaded${err ? `. Some failed: ${err}` : ""}`);
+  }
   async function wipe() { if (!confirm("Delete ALL data collected on this phone? Export first!")) return; await clearPhotos(); setSt((s) => ({ ...s, records: {}, tracks: [] })); }
 
   const pinOpts = (pois as any[]).map((p) => <option key={p.id} value={p.id}>{p.name}</option>);
@@ -156,9 +175,14 @@ export default function FieldCollector({ csv }: { csv: string }) {
         <p>{real.length} places · {real.filter((r) => r.hasPhoto).length} photos · {st.tracks.length} footpaths</p>
         <button className="fc-btn go" onClick={shareAll} disabled={!real.length && !st.tracks.length}>📤 Share all (WhatsApp, etc.)</button>
         <button className="fc-btn" onClick={() => download("places.csv", placesCsv(), "text/csv")} disabled={!real.length}>Download places.csv</button>
+        {CAN_UPLOAD_PHOTOS && <div className="fc-up">
+          <input className="fc-in" type="password" autoComplete="off" placeholder="Team code for photo upload" value={code} onChange={(e) => { setCode(e.target.value); setUploadCode(e.target.value); }} />
+          <button className="fc-btn go" onClick={uploadPending} disabled={busy || !pendingPhotos.length}>⬆ Upload {pendingPhotos.length} photo{pendingPhotos.length === 1 ? "" : "s"} to the map</button>
+          <p className="fc-sub">Photos appear in the app a few seconds after upload. Places you added yourself can't upload yet: use Download photos.</p>
+        </div>}
         <button className="fc-btn" onClick={downloadPhotos} disabled={!real.some((r) => r.hasPhoto)}>Download photos</button>
         <button className="fc-btn" onClick={() => download("footpaths.kml", tracksKml(), "application/vnd.google-earth.kml+xml")} disabled={!st.tracks.length}>Download footpaths.kml</button>
-        <p className="fc-sub">Send these to the developer: <code>npm run sheet-to-pois -- places.csv</code> then <code>npm run kml-to-routes -- footpaths.kml</code>. Put the photos in <code>public/photos/</code>.</p>
+        <p className="fc-sub">Send these to the developer: <code>npm run sheet-to-pois -- places.csv</code> then <code>npm run kml-to-routes -- footpaths.kml</code>. Uploaded photos need nothing else.</p>
         <button className="fc-btn stop" onClick={wipe}>Delete everything on this phone</button>
       </section>)}
     </main>
