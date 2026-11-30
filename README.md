@@ -136,17 +136,20 @@ Sources: pins from OpenStreetMap and Google Maps listings shared by the team; pa
 
 Everything is deployed and documented in **`docs/AWS-SETUP.md`** (addresses, how to redeploy, what protects it, how to remove it all). **`docs/AWS-USAGE.md`** is the evidence page: every AWS service we use, the exact code lines that use it, and a live snapshot of the resources taken from AWS itself. In short:
 
-**AWS at a glance, with proof** (checked live on 24 Nov 2026 from the AWS project itself; full detail and line numbers in `docs/AWS-USAGE.md`):
+**AWS at a glance, with proof** (checked live on 30 Nov 2026 from the AWS project itself; full detail and line numbers in `docs/AWS-USAGE.md`):
 
 | AWS service | Proof in the code | Proof in AWS |
 |---|---|---|
 | Amplify Hosting | `amplify.yml` | App `Unilorin Nav`, branch `main`, auto-build on |
-| API Gateway (HTTP API) | `infra/template.yaml:85` | 4 routes (`GET /pois`, `POST /walks`, `POST /walks/forget`, `POST /photos/upload-link`), CORS limited to the site, throttled write routes |
-| Lambda (Node.js 24) | `infra/template.yaml:55`, `:195` | 4 functions (pins, walks, photo upload, photo save), 10 s timeout |
-| DynamoDB | `infra/template.yaml:23`, `:156` | Pins table: 162 items (checked against the live API), each may hold a `photo` and a `photos` list; walks table: 12-month expiry on |
+| API Gateway (HTTP API) | `infra/template.yaml:90` | 4 routes (`GET /pois`, `POST /walks`, `POST /walks/forget`, `POST /photos/upload-link`), CORS limited to the site, throttled write routes |
+| Lambda (Node.js 24) | `infra/template.yaml:60`, `:203`, `:397`, `:485` | 4 functions (pins, walks, photo upload, photo save), 10 s timeout |
+| DynamoDB | `infra/template.yaml:28`, `:164` | Pins table: 162 items, 46 with a photo; walks table: 0 items, 12-month expiry on |
+| S3 | `infra/template.yaml:280` (`PhotoBucket`) | Private bucket, versioned, encrypted, public access blocked; 48 photo files |
+| CloudFront | `infra/template.yaml:325` (`PhotoDistribution`), `:316` (`PhotoOAC`) | Distribution serving the photos, bucket readable only through it |
+| EventBridge | `infra/template.yaml:517` (`PhotoSaveRule`) | Rule: a new photo in S3 runs the Lambda that attaches it to its place |
 | Amazon Location | `src/lib/mapStyle.ts:4-7`, `:65` | Map `unilorin-nav-map`; key limited to reading that map from the live site |
-| CloudFormation | `infra/template.yaml` | Stack `unilorin-nav`: `UPDATE_COMPLETE`, 17 resources |
-| IAM | `infra/template.yaml:34`, `:174` | 2 least-privilege roles |
+| CloudFormation | `infra/template.yaml` | Stack `unilorin-nav`: `UPDATE_ROLLBACK_COMPLETE` (the last update, the multi-photo one, rolled back and is pending; everything else is running), 30 resources |
+| IAM | `infra/template.yaml:39`, `:182`, `:373`, `:464` | 4 least-privilege roles |
 
 - Push to `main`: Amplify builds and publishes the site in about 2 to 3 minutes. Other branches do not deploy.
 - Backend changes: edit `infra/template.yaml`, run `cfn-lint`, deploy through a CloudFormation change set.
