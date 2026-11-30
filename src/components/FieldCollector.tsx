@@ -4,7 +4,7 @@ import pois from "../../data/pois.json";
 import { csvCell, parseCsv, slug } from "@/lib/csv";
 import { bestFix, clearPhotos, delPhoto, getPhoto, loadState, metersBetween, putPhoto, saveState, shrink, type FieldRecord, type FieldState, type FieldTrack } from "@/lib/fieldstore";
 
-const CATS = ["faculty", "hostel", "eatery", "atm", "gate", "health", "admin", "cbt", "uith", "lecture", "sports", "worship", "market", "transport"];
+const CATS = ["faculty", "hostel", "eatery", "atm", "gate", "health", "admin", "cbt", "uith", "lecture", "sports", "worship", "market", "transport", "department", "snack", "restroom"];
 interface Item { key: string; name: string; category: string; campus: string; hint: string; current?: { lat: number; lng: number }; recheck: boolean }
 
 const download = (name: string, data: Blob | string, type = "text/plain") => {
